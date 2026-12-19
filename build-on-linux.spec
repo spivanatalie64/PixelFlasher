@@ -47,6 +47,20 @@ a = Analysis(['PixelFlasher.py'],
              cipher=block_cipher,
              noarchive=False)
 
+# Drop the build host's shell/base-system libraries from the bundle.
+# PyInstaller puts its extraction dir on LD_LIBRARY_PATH for every child
+# process, so a bundled libreadline/libtinfo/libncurses from the Ubuntu build
+# host shadows the system copy for /bin/sh. On distros with a newer bash and
+# readline (Arch: bash 5.3, readline 8.3) the shell dies at startup with
+# "undefined symbol: rl_trim_arg_from_keyseq" and anything that shells out
+# (firmware extraction, platform-tools check) fails. Every base Linux system
+# provides these libraries; they must come from the host, not the bundle.
+# Python's _curses extension still resolves them from the host at runtime.
+a.binaries = [
+    b for b in a.binaries
+    if not any(lib in b[0].lower() for lib in ('libreadline', 'libtinfo', 'libncurses'))
+]
+
 pyz = PYZ(a.pure, a.zipped_data,
              cipher=block_cipher)
 exe = EXE(pyz,
